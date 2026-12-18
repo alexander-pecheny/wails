@@ -36,17 +36,42 @@ func TrimPrefix(tag string) string {
 //
 // Two versions that are not both semver but are both dotted runs of numbers
 // (CalVer such as "2026.10.19" and "2026.10.19.2") compare number by number,
-// a missing number counting as zero.
+// a missing number counting as zero. Either may end in a prerelease suffix
+// ("2026.01.05-rc.1"), which ranks below the same numbers without one.
 func Compare(a, b string) int {
 	ca, cb := canonical(a), canonical(b)
 	if !(xsemver.IsValid(ca) && xsemver.IsValid(cb)) {
-		if na, ok := dotted(TrimPrefix(a)); ok {
-			if nb, ok := dotted(TrimPrefix(b)); ok {
-				return compareDotted(na, nb)
+		na, pa, oka := calver(TrimPrefix(a))
+		nb, pb, okb := calver(TrimPrefix(b))
+		if oka && okb {
+			if c := compareDotted(na, nb); c != 0 {
+				return c
 			}
+			return comparePrerelease(pa, pb)
 		}
 	}
 	return xsemver.Compare(ca, cb)
+}
+
+// calver reads "2026.01.05-rc.1" as its numbers and its prerelease suffix.
+func calver(s string) ([]int, string, bool) {
+	s, pre, _ := strings.Cut(s, "-")
+	n, ok := dotted(s)
+	return n, pre, ok
+}
+
+// comparePrerelease orders two suffixes by SemVer's rules, where none at all
+// is the release itself and ranks highest.
+func comparePrerelease(a, b string) int {
+	switch {
+	case a == b:
+		return 0
+	case a == "":
+		return 1
+	case b == "":
+		return -1
+	}
+	return xsemver.Compare("v0.0.0-"+a, "v0.0.0-"+b)
 }
 
 // dotted reads "2026.10.19.2" as its numbers.

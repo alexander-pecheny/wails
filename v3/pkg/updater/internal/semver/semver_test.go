@@ -33,6 +33,15 @@ func TestIsNewer(t *testing.T) {
 		{"2026.11.1", "2026.10.19.2", true},
 		{"2026.10.19", "2026.9.30", true},
 
+		// A CalVer prerelease ranks below its release and above the day
+		// before, zero-padded or not.
+		{"2027.01.05-rc1", "2027.01.04", true},
+		{"2027.01.05-rc1", "2027.01.05", false},
+		{"2027.01.05", "2027.01.05-rc1", true},
+		{"2027.01.05-rc.10", "2027.01.05-rc.2", true},
+		{"2026.12.19.2", "2026.12.19-rc1", true},
+		{"2026.12.19-rc1", "2026.12.18", true},
+
 		// Build metadata must be ignored.
 		{"v1.2.3+build.1", "v1.2.3", false},
 		{"v1.2.3+build.2", "v1.2.3+build.1", false},
